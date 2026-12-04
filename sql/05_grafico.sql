@@ -1,0 +1,3 @@
+-- Missão 8: uma linha por dia da semana, com as colunas dia_semana e media, em ordem.
+-- media são os passageiros por dia, em média: a soma dividida pelos dias do calendário.
+-- Parta da P3, sem o filtro do domingo.

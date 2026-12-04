@@ -1,0 +1,201 @@
+{
+  "projeto": 2,
+  "banco": "dados/onibus_bh.duckdb",
+  "arquivos": [
+    "README.md",
+    "requirements.txt",
+    "constraints.txt",
+    "consulta.py",
+    "dataria.py",
+    "pipeline.py",
+    "sql/01_staging.sql",
+    "sql/02_limpar.sql",
+    "sql/03_dimensoes.sql",
+    "sql/04_fato.sql",
+    "sql/05_grafico.sql",
+    "sql/perguntas.sql"
+  ],
+  "missoes": [
+    {
+      "ordem": 1,
+      "titulo": "Prepare o ambiente",
+      "bibliotecas": ["duckdb", "requests", "matplotlib"],
+      "valores": [
+        {
+          "consulta": "SELECT date_diff('day', DATE '2024-10-01', DATE '2024-12-31') + 1 AS dias"
+        }
+      ]
+    },
+    {
+      "ordem": 2,
+      "titulo": "Baixe os três meses",
+      "arquivos": [
+        "dados/bruto/mco-10-2024.csv",
+        "dados/bruto/mco-11-2024.csv",
+        "dados/bruto/mco-12-2024.csv"
+      ],
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS viagens FROM read_csv('dados/bruto/mco-10-2024.csv', delim = ';', header = true, all_varchar = true, encoding = 'latin-1')"
+        }
+      ]
+    },
+    {
+      "ordem": 3,
+      "titulo": "Carregue o dado bruto",
+      "sem_lacunas": ["sql/01_staging.sql"],
+      "tabelas": {
+        "viagens_bruto": {
+          "codigo_linha": "VARCHAR",
+          "data": "VARCHAR",
+          "passageiros": "VARCHAR",
+          "filename": "VARCHAR"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS linhas FROM viagens_bruto"
+        }
+      ]
+    },
+    {
+      "ordem": 4,
+      "titulo": "Limpe tipos e datas",
+      "sem_lacunas": ["sql/02_limpar.sql"],
+      "tabelas": {
+        "stg_viagens": {
+          "codigo_linha": "VARCHAR",
+          "data": "DATE",
+          "saida": "TIME",
+          "data_fim": "DATE",
+          "passageiros": "INTEGER",
+          "gratuidades": "INTEGER"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS viagens FROM stg_viagens WHERE data_fim <> data"
+        }
+      ]
+    },
+    {
+      "ordem": 5,
+      "titulo": "Monte as dimensões",
+      "sem_lacunas": ["sql/03_dimensoes.sql"],
+      "tabelas": {
+        "dim_data": {
+          "sk_data": "BIGINT",
+          "data": "DATE",
+          "dia_semana": "BIGINT",
+          "fim_de_semana": "BOOLEAN"
+        },
+        "dim_linha": {
+          "sk_linha": "BIGINT",
+          "codigo_linha": "VARCHAR",
+          "nome_linha": "VARCHAR"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS linhas FROM dim_linha"
+        },
+        {
+          "consulta": "SELECT COUNT(*) AS dias FROM dim_data WHERE fim_de_semana"
+        }
+      ]
+    },
+    {
+      "ordem": 6,
+      "titulo": "Monte a fato",
+      "sem_lacunas": ["sql/04_fato.sql"],
+      "tabelas": {
+        "fato_viagem": {
+          "sk_data": "BIGINT",
+          "sk_linha": "BIGINT",
+          "passageiros": "INTEGER",
+          "gratuidades": "INTEGER",
+          "soma_por_tipo": "INTEGER"
+        }
+      },
+      "valores": [
+        {
+          "consulta": "SELECT COUNT(*) AS viagens FROM fato_viagem AS f JOIN dim_data AS d ON d.sk_data = f.sk_data JOIN dim_linha AS l ON l.sk_linha = f.sk_linha"
+        },
+        {
+          "pergunta": "P1"
+        }
+      ]
+    },
+    {
+      "ordem": 7,
+      "titulo": "Pergunte ao modelo",
+      "tabelas": {
+        "fato_viagem": {
+          "sk_data": "BIGINT",
+          "sk_linha": "BIGINT",
+          "passageiros": "INTEGER",
+          "gratuidades": "INTEGER",
+          "soma_por_tipo": "INTEGER"
+        },
+        "dim_data": {
+          "sk_data": "BIGINT",
+          "data": "DATE",
+          "dia_semana": "BIGINT",
+          "fim_de_semana": "BOOLEAN"
+        }
+      },
+      "valores": [
+        {
+          "pergunta": "P2"
+        },
+        {
+          "pergunta": "P3"
+        },
+        {
+          "pergunta": "P4"
+        }
+      ]
+    },
+    {
+      "ordem": 8,
+      "titulo": "Reconcilie e faça o gráfico",
+      "sem_lacunas": ["pipeline.py", "sql/05_grafico.sql"],
+      "arquivos": ["grafico.png"],
+      "tabelas": {
+        "fato_viagem": {
+          "sk_data": "BIGINT",
+          "sk_linha": "BIGINT",
+          "passageiros": "INTEGER",
+          "gratuidades": "INTEGER",
+          "soma_por_tipo": "INTEGER"
+        },
+        "dim_data": {
+          "sk_data": "BIGINT",
+          "data": "DATE",
+          "dia_semana": "BIGINT",
+          "fim_de_semana": "BOOLEAN"
+        },
+        "dim_linha": {
+          "sk_linha": "BIGINT",
+          "codigo_linha": "VARCHAR",
+          "nome_linha": "VARCHAR"
+        }
+      },
+      "grafico": {
+        "arquivo": "sql/05_grafico.sql",
+        "colunas": ["dia_semana", "media"]
+      },
+      "valores": [
+        {
+          "pergunta": "P5"
+        },
+        {
+          "pergunta": "P6"
+        },
+        {
+          "pergunta": "P7"
+        }
+      ]
+    }
+  ]
+}
